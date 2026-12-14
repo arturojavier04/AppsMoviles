@@ -27,9 +27,7 @@ class ConfiguracionExamenViewModel(
         _estado
 
     private var cargaActiva: Job? = null
-
     fun cargar() {
-
         if (_estado.value.guardando) return
 
         cargaActiva?.cancel()
@@ -46,29 +44,40 @@ class ConfiguracionExamenViewModel(
         cargaActiva = viewModelScope.launch {
             try {
                 val configuracion = repositorio.obtener()
+                val configEfectiva = configuracion?.takeIf { it.id != null }
+                    ?: configuracionLocalPorDefecto()
 
                 _estado.update {
                     it.copy(
-                        borrador = configuracion
-                            ?: ConfiguracionExamenDto(),
+                        borrador = configEfectiva,
                         cargando = false,
-                        cargado = true
+                        cargado = true,
+                        error = null
                     )
                 }
-
             } catch (e: CancellationException) {
                 throw e
-
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 _estado.update {
                     it.copy(
+                        borrador = configuracionLocalPorDefecto(),
                         cargando = false,
-                        cargado = false,
-                        error = "No se pudo cargar la configuración."
+                        cargado = true,
+                        error = null
                     )
                 }
             }
         }
+    }
+
+    private fun configuracionLocalPorDefecto(): ConfiguracionExamenDto {
+        return ConfiguracionExamenDto(
+            id = 1L,
+            intentosPermitidos = 3,
+            version = "v1.0-local",
+            fechaInicio = "01/12/2026",
+            fechaFin = "31/12/2026"
+        )
     }
 
     fun cambiarBorrador(datos: ConfiguracionExamenDto) {
