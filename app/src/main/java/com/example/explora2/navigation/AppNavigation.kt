@@ -8,7 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -108,6 +107,7 @@ fun AppNavigation() {
     val configuracionExamenViewModel: ConfiguracionExamenViewModel = viewModel()
 
     val estadoUsuario by usuarioViewModel.estado.collectAsState()
+    val perfilesRegistrados by usuarioViewModel.perfiles.collectAsState()
 
     NavHost(
         navController = navController,
@@ -178,7 +178,10 @@ fun AppNavigation() {
         composable(Screen.PanelAdmin.route) {
             PanelAdminScreen(
                 estadoUsuario = estadoUsuario,
+                perfiles = perfilesRegistrados,
                 onCambiarRolActivo = usuarioViewModel::onRolChange,
+                onCambiarRolPerfil = usuarioViewModel::cambiarRolPerfil,
+                onEliminarPerfil = usuarioViewModel::eliminarPerfil,
                 onIrEditarPerfil = { navController.navigate(Screen.EditarPerfil.route) },
                 onIrAvatar = { navController.navigate(Screen.MiAvatar.route) },
                 onIrPanelDocente = { navController.navigate(Screen.PanelDocente.route) },

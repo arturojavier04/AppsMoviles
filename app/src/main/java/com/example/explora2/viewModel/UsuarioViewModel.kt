@@ -8,9 +8,46 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 
+data class PerfilRegistrado(
+    val correo: String,
+    val nombre: String,
+    val direccion: String,
+    val rol: RolUsuario
+)
+
 class UsuarioViewModel : ViewModel() {
     private val _estado = MutableStateFlow(UsuarioUiState())
     val estado: StateFlow<UsuarioUiState> = _estado
+
+    private val _perfiles = MutableStateFlow(
+        listOf(
+            PerfilRegistrado(
+                correo = "soporte@marcelapaz.cl",
+                nombre = "Soporte Institucional",
+                direccion = "Escuela Marcela Paz",
+                rol = RolUsuario.ADMINISTRADOR
+            ),
+            PerfilRegistrado(
+                correo = "docente@marcelapaz.cl",
+                nombre = "Docente 2.° Básico",
+                direccion = "Escuela Marcela Paz",
+                rol = RolUsuario.DOCENTE
+            ),
+            PerfilRegistrado(
+                correo = "utp@marcelapaz.cl",
+                nombre = "Jefatura UTP",
+                direccion = "Escuela Marcela Paz",
+                rol = RolUsuario.UTP
+            ),
+            PerfilRegistrado(
+                correo = "alumno@marcelapaz.cl",
+                nombre = "Estudiante 2.° Básico",
+                direccion = "Escuela Marcela Paz",
+                rol = RolUsuario.ALUMNO
+            )
+        )
+    )
+    val perfiles: StateFlow<List<PerfilRegistrado>> = _perfiles
 
     fun onNombreChange(valor: String) {
         _estado.update {
@@ -84,6 +121,70 @@ class UsuarioViewModel : ViewModel() {
         }
     }
 
+    private fun registrarEnListaSiValido(estadoActual: UsuarioUiState) {
+        val correoNormalizado = estadoActual.correo.trim().lowercase()
+        if (correoNormalizado.isBlank() || !correoNormalizado.contains("@")) return
+
+        val perfilActualizado = PerfilRegistrado(
+            correo = correoNormalizado,
+            nombre = estadoActual.nombre.trim().ifBlank { "Usuario sin nombre" },
+            direccion = estadoActual.direccion.trim().ifBlank { "Sin dirección" },
+            rol = estadoActual.rol
+        )
+
+        _perfiles.update { lista ->
+            val existe = lista.any { it.correo.equals(correoNormalizado, ignoreCase = true) }
+            if (existe) {
+                lista.map {
+                    if (it.correo.equals(correoNormalizado, ignoreCase = true)) perfilActualizado else it
+                }
+            } else {
+                lista + perfilActualizado
+            }
+        }
+    }
+
+    fun cambiarRolPerfil(correo: String, nuevoRol: RolUsuario) {
+        val correoNormalizado = correo.trim().lowercase()
+        _perfiles.update { lista ->
+            lista.map { perfil ->
+                if (perfil.correo.equals(correoNormalizado, ignoreCase = true)) {
+                    perfil.copy(rol = nuevoRol)
+                } else {
+                    perfil
+                }
+            }
+        }
+
+        if (_estado.value.correo.trim().equals(correoNormalizado, ignoreCase = true)) {
+            _estado.update {
+                it.copy(
+                    rol = nuevoRol,
+                    mensajeEstado = "Rol actualizado a ${nuevoRol.etiqueta}"
+                )
+            }
+        }
+    }
+
+    fun eliminarPerfil(correo: String) {
+        val correoNormalizado = correo.trim().lowercase()
+        _perfiles.update { lista ->
+            lista.filterNot { it.correo.equals(correoNormalizado, ignoreCase = true) }
+        }
+
+        if (_estado.value.correo.trim().equals(correoNormalizado, ignoreCase = true)) {
+            _estado.update {
+                it.copy(
+                    nombre = "",
+                    correo = "",
+                    direccion = "",
+                    sesionIniciada = false,
+                    mensajeEstado = "Perfil eliminado"
+                )
+            }
+        }
+    }
+
     fun validarFormulario(): Boolean {
         val estadoActual = _estado.value
         val errores = UsuarioErrores(
@@ -100,8 +201,13 @@ class UsuarioViewModel : ViewModel() {
             errores.direccion
         ).isNotEmpty()
 
+        val esValido = !hayErrores && estadoActual.aceptaTerminos
+        if (esValido) {
+            registrarEnListaSiValido(estadoActual)
+        }
+
         _estado.update { it.copy(errores = errores) }
-        return !hayErrores && estadoActual.aceptaTerminos
+        return esValido
     }
 
     fun iniciarSesion(onExito: (RolUsuario) -> Unit) {
@@ -118,6 +224,8 @@ class UsuarioViewModel : ViewModel() {
             }
             return
         }
+
+        registrarEnListaSiValido(actual)
 
         _estado.update {
             it.copy(
@@ -176,6 +284,8 @@ class UsuarioViewModel : ViewModel() {
             return
         }
 
+        registrarEnListaSiValido(actual)
+
         _estado.update {
             it.copy(
                 errores = errores,
@@ -185,16 +295,16 @@ class UsuarioViewModel : ViewModel() {
     }
 
     fun cargarCredencialesSoporteAdmin() {
-        _estado.update {
-            it.copy(
-                nombre = "Soporte Institucional",
-                correo = "soporte@marcelapaz.cl",
-                clave = "123456",
-                direccion = "Escuela Marcela Paz",
-                rol = RolUsuario.ADMINISTRADOR,
-                errores = UsuarioErrores(),
-                mensajeEstado = "Credenciales de soporte cargadas"
-            )
-        }
+        val soporte = UsuarioUiState(
+            nombre = "Soporte Institucional",
+            correo = "soporte@marcelapaz.cl",
+            clave = "123456",
+            direccion = "Escuela Marcela Paz",
+            rol = RolUsuario.ADMINISTRADOR,
+            errores = UsuarioErrores(),
+            mensajeEstado = "Credenciales de soporte cargadas"
+        )
+        registrarEnListaSiValido(soporte)
+        _estado.value = soporte
     }
 }

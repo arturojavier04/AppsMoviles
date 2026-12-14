@@ -2,6 +2,8 @@ package com.example.explora2.ui.screens.admin
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -12,6 +14,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -25,12 +28,16 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.explora2.model.RolUsuario
 import com.example.explora2.model.UsuarioUiState
+import com.example.explora2.viewmodel.PerfilRegistrado
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PanelAdminScreen(
     estadoUsuario: UsuarioUiState,
+    perfiles: List<PerfilRegistrado> = emptyList(),
     onCambiarRolActivo: (RolUsuario) -> Unit,
+    onCambiarRolPerfil: (String, RolUsuario) -> Unit = { _, _ -> },
+    onEliminarPerfil: (String) -> Unit = {},
     onIrEditarPerfil: () -> Unit,
     onIrAvatar: () -> Unit = {},
     onIrPanelDocente: () -> Unit = {},
@@ -40,7 +47,10 @@ fun PanelAdminScreen(
 ) {
     PanelAdminContent(
         estadoUsuario = estadoUsuario,
+        perfiles = perfiles,
         onCambiarRolActivo = onCambiarRolActivo,
+        onCambiarRolPerfil = onCambiarRolPerfil,
+        onEliminarPerfil = onEliminarPerfil,
         onIrEditarPerfil = onIrEditarPerfil,
         onIrAvatar = onIrAvatar,
         onIrPanelDocente = onIrPanelDocente,
@@ -50,11 +60,14 @@ fun PanelAdminScreen(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun PanelAdminContent(
     estadoUsuario: UsuarioUiState,
+    perfiles: List<PerfilRegistrado>,
     onCambiarRolActivo: (RolUsuario) -> Unit,
+    onCambiarRolPerfil: (String, RolUsuario) -> Unit,
+    onEliminarPerfil: (String) -> Unit,
     onIrEditarPerfil: () -> Unit,
     onIrAvatar: () -> Unit,
     onIrPanelDocente: () -> Unit,
@@ -102,6 +115,63 @@ fun PanelAdminContent(
                     Text("Correo: ${estadoUsuario.correo.ifBlank { "No ingresado" }}")
                     Text("Rol activo: ${estadoUsuario.rol.etiqueta}")
                     Text("Sesión: ${if (estadoUsuario.sesionIniciada) "Iniciada" else "Sin iniciar"}")
+                }
+            }
+
+            Text(
+                text = "Perfiles registrados (${perfiles.size})",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
+            )
+
+            if (perfiles.isEmpty()) {
+                Text(
+                    text = "No hay perfiles registrados en la lista.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            } else {
+                perfiles.forEach { perfil ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = perfil.nombre,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text("Correo: ${perfil.correo}")
+                            Text("Dirección: ${perfil.direccion}")
+                            Text("Rol actual: ${perfil.rol.etiqueta}")
+
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                RolUsuario.entries.forEach { rol ->
+                                    FilterChip(
+                                        selected = perfil.rol == rol,
+                                        onClick = { onCambiarRolPerfil(perfil.correo, rol) },
+                                        label = { Text(rol.etiqueta) }
+                                    )
+                                }
+                            }
+
+                            OutlinedButton(
+                                onClick = { onEliminarPerfil(perfil.correo) },
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.error
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Eliminar perfil")
+                            }
+                        }
+                    }
                 }
             }
 
@@ -191,7 +261,17 @@ fun PanelAdminScreenPreview() {
                 rol = RolUsuario.ADMINISTRADOR,
                 sesionIniciada = true
             ),
+            perfiles = listOf(
+                PerfilRegistrado(
+                    correo = "docente@marcelapaz.cl",
+                    nombre = "Docente 2.° Básico",
+                    direccion = "Escuela Marcela Paz",
+                    rol = RolUsuario.DOCENTE
+                )
+            ),
             onCambiarRolActivo = {},
+            onCambiarRolPerfil = { _, _ -> },
+            onEliminarPerfil = {},
             onIrEditarPerfil = {},
             onIrAvatar = {},
             onIrPanelDocente = {},
