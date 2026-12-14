@@ -14,14 +14,33 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import com.example.explora2.model.RolUsuario
 import com.example.explora2.navigation.Screen
 
 @Composable
-fun PerfilesScreen(navController: NavController) {
+fun PerfilesScreen(
+    navController: NavController,
+    onSeleccionarRol: (RolUsuario) -> Unit = {}
+) {
     PerfilesContent(
-        onDocenteClick = { navController.navigate(Screen.PanelDocente.route) },
-        onUtpClick = { navController.navigate(Screen.PanelUtp.route) },
-        onEstudianteClick = { navController.navigate(Screen.PanelEstudiante.route) }
+        onDocenteClick = {
+            onSeleccionarRol(RolUsuario.DOCENTE)
+            navController.navigate(Screen.PanelDocente.route)
+        },
+        onUtpClick = {
+            onSeleccionarRol(RolUsuario.UTP)
+            navController.navigate(Screen.PanelUtp.route)
+        },
+        onEstudianteClick = {
+            onSeleccionarRol(RolUsuario.ALUMNO)
+            navController.navigate(Screen.PanelEstudiante.route)
+        },
+        onAdminClick = {
+            onSeleccionarRol(RolUsuario.ADMINISTRADOR)
+            navController.navigate("panel_admin")
+        },
+        onLoginClick = { navController.navigate("login_usuario") },
+        onRegistroClick = { navController.navigate(Screen.RegistroAcceso.route) }
     )
 }
 
@@ -29,21 +48,12 @@ fun PerfilesScreen(navController: NavController) {
 fun PerfilesContent(
     onDocenteClick: () -> Unit,
     onUtpClick: () -> Unit,
-    onEstudianteClick: () -> Unit
+    onEstudianteClick: () -> Unit,
+    onAdminClick: () -> Unit = {},
+    onLoginClick: () -> Unit = {},
+    onRegistroClick: () -> Unit = {}
 ) {
     val fondoPantalla = Color(0xFFF8FAFC)
-
-    // Docente -> AZUL
-    val fondoCardDocente = Color(0xFFE3F2FD)
-    val colorBotonDocente = Color(0xFF1976D2)
-
-    // Jefatura UTP -> VERDE
-    val fondoCardUtp = Color(0xFFE8F5E9)
-    val colorBotonUtp = Color(0xFF2E7D32)
-
-    // Estudiante / Alumno -> VERDE ESMERALDA
-    val fondoCardAlumno = Color(0xFFE0F2F1)
-    val colorBotonAlumno = Color(0xFF00796B)
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -55,25 +65,20 @@ fun PerfilesContent(
                 .padding(20.dp)
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Tarjeta de bienvenida institucional
             Card(
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF9C4)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp)
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 18.dp, horizontal = 16.dp),
+                        .padding(vertical = 16.dp, horizontal = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(text = "📖", fontSize = 34.sp)
+                    Text(text = "📖", fontSize = 32.sp)
                     Text(
                         text = "EXPLORA 2",
                         fontSize = 24.sp,
@@ -81,151 +86,94 @@ fun PerfilesContent(
                         color = Color(0xFF1565C0)
                     )
                     Text(
-                        text = "Escuela Marcela Paz",
-                        fontSize = 15.sp,
+                        text = "Escuela Marcela Paz · 2.° Básico",
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Color(0xFF424242)
                     )
-                    Text(
-                        text = "🌟 Aprende Jugando 🌟",
-                        fontSize = 13.sp,
-                        color = Color(0xFF616161),
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
                 }
             }
 
-            Text(
-                text = "¡Hola! Bienvenid@ 👋",
-                fontSize = 26.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF1E293B)
-            )
-            Text(
-                text = "¿Cómo quieres ingresar?",
-                fontSize = 16.sp,
-                color = Color(0xFF64748B)
-            )
-            Text(
-                text = "2.° Básico",
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF1976D2)
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onLoginClick,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Iniciar sesión")
+                }
+                OutlinedButton(
+                    onClick = onRegistroClick,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Registrarse")
+                }
+            }
 
-            // --- 1. ROL DOCENTE (AZUL) ---
+            // 1. Docente
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = fondoCardDocente)
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFE3F2FD))
             ) {
                 Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(text = "👩‍🏫", fontSize = 30.sp, modifier = Modifier.padding(end = 12.dp))
-                        Column {
-                            Text(
-                                text = "Docente",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF0D47A1)
-                            )
-                            Text(
-                                text = "Organiza contenidos, evaluaciones y actividades",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFF37474F)
-                            )
-                        }
-                    }
-
+                    Text("👩‍🏫 Docente", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color(0xFF0D47A1))
+                    Text("Organiza contenidos, evaluaciones y actividades", style = MaterialTheme.typography.bodySmall)
                     Button(
                         onClick = onDocenteClick,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 6.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = colorBotonDocente),
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1976D2)),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("Docente", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Ingresar como Docente", color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
             }
 
-            // --- 2. ROL JEFATURA UTP (VERDE) ---
+            // 2. Jefatura UTP
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = fondoCardUtp)
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5E9))
             ) {
                 Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(text = "👩‍💼", fontSize = 30.sp, modifier = Modifier.padding(end = 12.dp))
-                        Column {
-                            Text(
-                                text = "Jefatura UTP",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF1B5E20)
-                            )
-                            Text(
-                                text = "Supervisa Objetivos de Aprendizaje y autorizaciones",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFF2E3D30)
-                            )
-                        }
-                    }
-
+                    Text("👩‍💼 Jefatura UTP", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color(0xFF1B5E20))
+                    Text("Supervisa Objetivos de Aprendizaje y autorizaciones", style = MaterialTheme.typography.bodySmall)
                     Button(
                         onClick = onUtpClick,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 6.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = colorBotonUtp),
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32)),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("Jefatura", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Ingresar como Jefatura UTP", color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
             }
 
-            // --- 3. ROL ESTUDIANTE / ALUMNO (VERDE ESMERALDA) ---
+            // 3. Estudiante
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = fondoCardAlumno)
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFE0F2F1))
             ) {
                 Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(text = "👦", fontSize = 30.sp, modifier = Modifier.padding(end = 12.dp))
-                        Column {
-                            Text(
-                                text = "Estudiante",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF004D40)
-                            )
-                            Text(
-                                text = "Aprende, rinde tus pruebas y suma estrellas",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFF263238)
-                            )
-                        }
-                    }
-
+                    Text("👦 Estudiante", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color(0xFF004D40))
+                    Text("Aprende, rinde tus pruebas y suma estrellas", style = MaterialTheme.typography.bodySmall)
                     Button(
                         onClick = onEstudianteClick,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 6.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = colorBotonAlumno),
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00796B)),
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Text("¡Comenzar a Explorar!", color = Color.White, fontWeight = FontWeight.Bold)
@@ -233,24 +181,41 @@ fun PerfilesContent(
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            // 4. Administrador (4.º rol)
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFEDE7F6))
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text("🛠️ Administrador", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color(0xFF4527A0))
+                    Text("Administra cuentas, roles y acceso institucional", style = MaterialTheme.typography.bodySmall)
+                    Button(
+                        onClick = onAdminClick,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF5E35B1)),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Panel Administrador", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
         }
     }
 }
 
-@Preview(
-    name = "Vista Celular - Selector Perfiles",
-    showBackground = true,
-    widthDp = 360,
-    heightDp = 800
-)
+@Preview(showBackground = true, widthDp = 360, heightDp = 820)
 @Composable
 fun PerfilesScreenPreview() {
     MaterialTheme {
         PerfilesContent(
             onDocenteClick = {},
             onUtpClick = {},
-            onEstudianteClick = {}
+            onEstudianteClick = {},
+            onAdminClick = {}
         )
     }
 }
