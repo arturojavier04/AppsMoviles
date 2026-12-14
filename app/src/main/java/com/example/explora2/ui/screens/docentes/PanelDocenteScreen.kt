@@ -9,10 +9,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import com.example.explora2.data.model.PlanificacionDto
 import com.example.explora2.model.GestionUiState
 import com.example.explora2.navigation.Screen
 import com.example.explora2.model.ConsultaDocenteUiState
-
 
 data class UnidadDocente(
     val titulo: String,
@@ -21,25 +21,18 @@ data class UnidadDocente(
     val rendimientoPromedio: String
 )
 
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PanelDocenteScreen(
     navController: NavController? = null,
     gestionUiState: GestionUiState = GestionUiState(),
     onAsignarClick: () -> Unit = {},
-    consultaDocente: ConsultaDocenteUiState =
-        ConsultaDocenteUiState(cargando = false),
+    consultaDocente: ConsultaDocenteUiState = ConsultaDocenteUiState(cargando = false),
     onActualizarPlanificaciones: () -> Unit = {},
     onAsignarRemota: (Long) -> Unit = {},
+    onEditarRemota: (PlanificacionDto) -> Unit = {},
     onEliminarRemota: (Long) -> Unit
 ) {
-
-
-
-
-    // Conectado al almacenamiento local persistente (DataStore)
-
     val unidades = listOf(
         UnidadDocente(
             titulo = "Unidad 1: Lectura y Comprensión de Textos Breves",
@@ -55,27 +48,18 @@ fun PanelDocenteScreen(
         )
     )
 
-
-    var idAEliminar by remember {
-        mutableStateOf<Long?>(null)
-    }
+    var idAEliminar by remember { mutableStateOf<Long?>(null) }
 
     val ocupado = consultaDocente.cargando ||
             consultaDocente.asignandoId != null ||
             consultaDocente.eliminandoId != null
 
     idAEliminar?.let { id ->
-
-        val plan = consultaDocente.planificaciones
-            .firstOrNull { it.id == id }
+        val plan = consultaDocente.planificaciones.firstOrNull { it.id == id }
 
         AlertDialog(
-            onDismissRequest = {
-                idAEliminar = null
-            },
-            title = {
-                Text("Eliminar planificación")
-            },
+            onDismissRequest = { idAEliminar = null },
+            title = { Text("Eliminar planificación") },
             text = {
                 Text(
                     "¿Estás seguro de eliminar la planificación " +
@@ -101,17 +85,12 @@ fun PanelDocenteScreen(
                 }
             },
             dismissButton = {
-                TextButton(
-                    onClick = {
-                        idAEliminar = null
-                    }
-                ) {
+                TextButton(onClick = { idAEliminar = null }) {
                     Text("Cancelar")
                 }
             }
         )
     }
-
 
     Scaffold(
         topBar = {
@@ -169,15 +148,12 @@ fun PanelDocenteScreen(
             }
 
             item {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Planificaciones autorizadas por UTP",
+                        text = "Planificaciones del docente (Servidor)",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
-
 
                     OutlinedButton(
                         onClick = onActualizarPlanificaciones,
@@ -187,27 +163,23 @@ fun PanelDocenteScreen(
                         Text("Actualizar planificaciones")
                     }
 
-
-
                     if (ocupado) {
-                        LinearProgressIndicator(
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     }
 
-
                     consultaDocente.error?.let {
-                        Text(
-                            text = it,
-                            color = MaterialTheme.colorScheme.error
-                        )
+                        Text(text = it, color = MaterialTheme.colorScheme.error)
+                    }
+
+                    consultaDocente.mensaje?.let {
+                        Text(text = it, color = MaterialTheme.colorScheme.primary)
                     }
 
                     if (!consultaDocente.cargando &&
                         consultaDocente.error == null &&
                         consultaDocente.planificaciones.isEmpty()
                     ) {
-                        Text("No hay planificaciones autorizadas.")
+                        Text("No hay planificaciones registradas.")
                     }
                 }
             }
@@ -216,10 +188,7 @@ fun PanelDocenteScreen(
                 consultaDocente.planificaciones,
                 key = { "docente-remota-${it.id}" }
             ) { plan ->
-
-                Card(
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                Card(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -232,48 +201,61 @@ fun PanelDocenteScreen(
                         Text("Asignatura: ${plan.asignatura.orEmpty()}")
                         Text("Unidad: ${plan.unidad.orEmpty()}")
                         Text("Objetivo: ${plan.objetivo.orEmpty()}")
+                        Text("Recurso: ${plan.tipoRecurso.orEmpty()}")
+                        Text("Instrucción: ${plan.descripcion.orEmpty()}")
 
+                        Text(
+                            text = if (plan.autorizado)
+                                "Estado UTP: Autorizada"
+                            else
+                                "Estado UTP: Pendiente de autorización",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
 
-                        if (!plan.asignadoAlumno &&
-                            !plan.respuestaEntregada
-                        ) {
-
-                            OutlinedButton(
-                                onClick = {
-                                    idAEliminar = plan.id
-                                },
-                                enabled = !ocupado && plan.id != null,
-                                modifier = Modifier.fillMaxWidth()
+                        if (!plan.asignadoAlumno && !plan.respuestaEntregada) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text(
-                                    text = if (consultaDocente.eliminandoId == plan.id)
-                                        "Eliminando..."
-                                    else
-                                        "Eliminar planificación",
-                                    color = MaterialTheme.colorScheme.error
-                                )
+                                OutlinedButton(
+                                    onClick = { onEditarRemota(plan) },
+                                    enabled = !ocupado && plan.id != null,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text("Editar")
+                                }
+
+                                OutlinedButton(
+                                    onClick = { idAEliminar = plan.id },
+                                    enabled = !ocupado && plan.id != null,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(
+                                        text = if (consultaDocente.eliminandoId == plan.id)
+                                            "Eliminando..."
+                                        else
+                                            "Eliminar",
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                }
                             }
-
                         } else {
-
                             Text(
-                                text = "Actividad protegida contra eliminación",
+                                text = "Actividad protegida contra edición/eliminación",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.secondary
                             )
                         }
-
 
                         if (plan.asignadoAlumno) {
                             Text(
                                 text = "✓ Asignada al alumno",
                                 color = MaterialTheme.colorScheme.primary
                             )
-                        } else {
+                        } else if (plan.autorizado) {
                             Button(
-                                onClick = {
-                                    plan.id?.let(onAsignarRemota)
-                                },
+                                onClick = { plan.id?.let(onAsignarRemota) },
                                 enabled = !consultaDocente.cargando &&
                                         consultaDocente.asignandoId == null &&
                                         plan.id != null,
@@ -291,12 +273,8 @@ fun PanelDocenteScreen(
                 }
             }
 
-
-            // Muestra la tarjeta si UTP ya autorizó el contenido
             item {
-                if (gestionUiState.autorizado &&
-                    gestionUiState.idRemoto == null
-                ) {
+                if (gestionUiState.autorizado && gestionUiState.idRemoto == null) {
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(
                             modifier = Modifier.padding(16.dp),
@@ -338,7 +316,6 @@ fun PanelDocenteScreen(
                 )
             }
 
-            // Tarjetas de unidades
             items(unidades) { unidad ->
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -365,19 +342,13 @@ fun PanelDocenteScreen(
                         )
                         Text(text = "Rendimiento: ${unidad.rendimientoPromedio}")
 
-
                         OutlinedButton(
-                            onClick = {
-                                navController?.navigate(
-                                    Screen.ConfiguracionExamen.route
-                                )
-                            },
+                            onClick = { navController?.navigate(Screen.ConfiguracionExamen.route) },
                             enabled = navController != null,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text("Configurar Prueba")
                         }
-
                     }
                 }
             }
@@ -385,13 +356,10 @@ fun PanelDocenteScreen(
     }
 }
 
-
 @Preview(name = "Vista Celular - Panel Docente", showBackground = true, widthDp = 360, heightDp = 800)
 @Composable
 fun PanelDocenteScreenPreview() {
     MaterialTheme {
-        PanelDocenteScreen(
-            onEliminarRemota = {}
-        )
+        PanelDocenteScreen(onEliminarRemota = {})
     }
 }

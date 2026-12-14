@@ -5,9 +5,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Error
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -29,8 +28,17 @@ fun FormularioGestionScreen(
     onDescripcionChange: (String) -> Unit,
     onGuardarClick: () -> Unit,
     onEnviarClick: () -> Unit,
-    onNuevaPlanificacionClick: () -> Unit = {}
+    onEditarClick: () -> Unit = {},
+    onActualizarClick: () -> Unit = {},
+    onEnviarUtpClick: () -> Unit = {},
+    onNuevaPlanificacionClick: () -> Unit = {},
+    onEliminarClick: () -> Unit = {},
+    mostrarEliminar: Boolean = false
 ) {
+    var confirmarEliminacion by remember { mutableStateOf(false) }
+    val modoEdicion = uiState.idRemoto != null && !uiState.enviadoUtp
+    val guardadaSinEnviarAUtp = uiState.idRemoto != null && uiState.validado && !uiState.enviadoUtp && uiState.errorEnvio == null && !uiState.enviando
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -40,7 +48,7 @@ fun FormularioGestionScreen(
                         IconButton(onClick = { navController.popBackStack() }) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Volver al Panel Docente"
+                                contentDescription = "Volver"
                             )
                         }
                     }
@@ -54,23 +62,14 @@ fun FormularioGestionScreen(
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
                 .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                text = "Planificación de Contenido Pedagógico",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.primary
-            )
-
             OutlinedTextField(
                 value = uiState.asignatura,
                 onValueChange = onAsignaturaChange,
                 enabled = !uiState.enviadoUtp && !uiState.enviando,
                 label = { Text("Asignatura") },
                 isError = errores.asignatura != null,
-                trailingIcon = {
-                    if (errores.asignatura != null) Icon(Icons.Default.Error, contentDescription = "Error")
-                },
                 supportingText = { errores.asignatura?.let { Text(it) } },
                 modifier = Modifier.fillMaxWidth()
             )
@@ -79,11 +78,8 @@ fun FormularioGestionScreen(
                 value = uiState.unidad,
                 onValueChange = onUnidadChange,
                 enabled = !uiState.enviadoUtp && !uiState.enviando,
-                label = { Text("Unidad Curricular") },
+                label = { Text("Unidad") },
                 isError = errores.unidad != null,
-                trailingIcon = {
-                    if (errores.unidad != null) Icon(Icons.Default.Error, contentDescription = "Error")
-                },
                 supportingText = { errores.unidad?.let { Text(it) } },
                 modifier = Modifier.fillMaxWidth()
             )
@@ -92,11 +88,8 @@ fun FormularioGestionScreen(
                 value = uiState.objetivo,
                 onValueChange = onObjetivoChange,
                 enabled = !uiState.enviadoUtp && !uiState.enviando,
-                label = { Text("Objetivo de Aprendizaje (OA)") },
+                label = { Text("Objetivo (OA)") },
                 isError = errores.objetivo != null,
-                trailingIcon = {
-                    if (errores.objetivo != null) Icon(Icons.Default.Error, contentDescription = "Error")
-                },
                 supportingText = { errores.objetivo?.let { Text(it) } },
                 modifier = Modifier.fillMaxWidth()
             )
@@ -105,11 +98,8 @@ fun FormularioGestionScreen(
                 value = uiState.tipoRecurso,
                 onValueChange = onTipoRecursoChange,
                 enabled = !uiState.enviadoUtp && !uiState.enviando,
-                label = { Text("Tipo de Material (Texto / Audio / Visual)") },
+                label = { Text("Tipo de recurso") },
                 isError = errores.tipoRecurso != null,
-                trailingIcon = {
-                    if (errores.tipoRecurso != null) Icon(Icons.Default.Error, contentDescription = "Error")
-                },
                 supportingText = { errores.tipoRecurso?.let { Text(it) } },
                 modifier = Modifier.fillMaxWidth()
             )
@@ -118,11 +108,8 @@ fun FormularioGestionScreen(
                 value = uiState.titulo,
                 onValueChange = onTituloChange,
                 enabled = !uiState.enviadoUtp && !uiState.enviando,
-                label = { Text("Título de la Actividad") },
+                label = { Text("Título") },
                 isError = errores.titulo != null,
-                trailingIcon = {
-                    if (errores.titulo != null) Icon(Icons.Default.Error, contentDescription = "Error")
-                },
                 supportingText = { errores.titulo?.let { Text(it) } },
                 modifier = Modifier.fillMaxWidth()
             )
@@ -131,91 +118,150 @@ fun FormularioGestionScreen(
                 value = uiState.descripcion,
                 onValueChange = onDescripcionChange,
                 enabled = !uiState.enviadoUtp && !uiState.enviando,
-                label = { Text("Instrucción o Contenido Didáctico") },
+                label = { Text("Instrucción") },
                 isError = errores.descripcion != null,
-                trailingIcon = {
-                    if (errores.descripcion != null) Icon(Icons.Default.Error, contentDescription = "Error")
-                },
                 supportingText = { errores.descripcion?.let { Text(it) } },
                 modifier = Modifier.fillMaxWidth()
             )
 
             if (!uiState.enviadoUtp) {
                 Button(
-                    onClick = onGuardarClick,
+                    onClick = {
+                        onGuardarClick()
+                        if (uiState.idRemoto != null) onActualizarClick() else onEnviarClick()
+                    },
                     enabled = !uiState.enviando,
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-                ) {
-                    Text("Validar Contenido")
-                }
-            }
-
-            if (uiState.validado && !uiState.enviadoUtp) {
-                Text(
-                    text = "✓ Formulario validado correctamente. Listo para enviar a UTP.",
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-
-                Button(
-                    onClick = onEnviarClick,
-                    enabled = !uiState.enviando,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(if (uiState.enviando) "Enviando…" else "Enviar borrador a UTP")
-                }
-            }
-
-            uiState.errorEnvio?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            if (uiState.enviando) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-
-            if (uiState.enviadoUtp) {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (uiState.autorizado) MaterialTheme.colorScheme.primaryContainer
-                        else MaterialTheme.colorScheme.secondaryContainer
-                    ),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = if (uiState.autorizado)
-                            "Solicitud #${uiState.idRemoto} · Autorizada en esta sesión"
-                        else
-                            "Solicitud #${uiState.idRemoto} guardada · Pendiente de revisión por UTP",
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(16.dp)
+                        when {
+                            uiState.enviando -> "Guardando..."
+                            modoEdicion -> "Actualizar tarea"
+                            else -> "Crear tarea"
+                        }
                     )
                 }
-
-                // BOTÓN PARA CREAR OTRA PLANIFICACIÓN
-                Button(
-                    onClick = onNuevaPlanificacionClick,
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary),
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-                ) {
-                    Text("Crear otra planificación (+)")
-                }
             }
 
-            if (navController != null) {
+            uiState.errorEnvio?.let {
+                Text(it, color = MaterialTheme.colorScheme.error)
+            }
+
+            if (uiState.enviando) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+
+            if (uiState.idRemoto != null) {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "Tarea #${uiState.idRemoto} · ${uiState.titulo}",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text("Asignatura: ${uiState.asignatura}")
+                        Text("Unidad: ${uiState.unidad}")
+                        Text("Objetivo: ${uiState.objetivo}")
+                        Text("Recurso: ${uiState.tipoRecurso}")
+                        Text("Instrucción: ${uiState.descripcion}")
+                        Text(
+                            text = when {
+                                uiState.autorizado -> "Estado: Autorizada por UTP"
+                                uiState.enviadoUtp -> "Estado: Enviada a UTP (pendiente de autorización)"
+                                else -> "Estado: Creada / lista para enviar a UTP"
+                            },
+                            color = MaterialTheme.colorScheme.primary
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = onEditarClick,
+                                enabled = !uiState.enviando && !uiState.autorizado,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Editar")
+                            }
+
+                            if (mostrarEliminar) {
+                                OutlinedButton(
+                                    onClick = { confirmarEliminacion = true },
+                                    enabled = !uiState.enviando && !uiState.autorizado,
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        contentColor = MaterialTheme.colorScheme.error
+                                    ),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text("Eliminar")
+                                }
+                            }
+                        }
+
+                        if (!uiState.enviadoUtp && guardadaSinEnviarAUtp) {
+                            Button(
+                                onClick = onEnviarUtpClick,
+                                enabled = !uiState.enviando,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Enviar a UTP")
+                            }
+                        }
+                    }
+                }
+
                 OutlinedButton(
-                    onClick = { navController.popBackStack() },
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                    onClick = onNuevaPlanificacionClick,
+                    enabled = !uiState.enviando,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Volver al Panel Docente")
+                    Text("Crear nueva")
                 }
             }
+        }
+
+        if (confirmarEliminacion) {
+            AlertDialog(
+                onDismissRequest = { confirmarEliminacion = false },
+                title = { Text("Eliminar tarea") },
+                text = { Text("¿Deseas eliminar esta tarea?") },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            confirmarEliminacion = false
+                            onEliminarClick()
+                        }
+                    ) {
+                        Text("Eliminar", color = MaterialTheme.colorScheme.error)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmarEliminacion = false }) {
+                        Text("Cancelar")
+                    }
+                }
+            )
         }
     }
 }
 
-@Preview(showBackground = true)
+@Preview(name = "Vista Celular - Formulario Gestión", showBackground = true, widthDp = 360, heightDp = 800)
 @Composable
 fun FormularioGestionScreenPreview() {
     MaterialTheme {
         FormularioGestionScreen(
             navController = null,
-            uiState = GestionUiState(titulo = "Lectura 2.° Básico", descripcion = "Lectura guiada"),
+            uiState = GestionUiState(
+                asignatura = "Lenguaje",
+                unidad = "Unidad 1",
+                objetivo = "OA 03",
+                tipoRecurso = "Texto",
+                titulo = "Lectura 2.° Básico",
+                descripcion = "Lectura guiada"
+            ),
             errores = GestionErrores(),
             onAsignaturaChange = {},
             onUnidadChange = {},
@@ -225,7 +271,12 @@ fun FormularioGestionScreenPreview() {
             onDescripcionChange = {},
             onGuardarClick = {},
             onEnviarClick = {},
-            onNuevaPlanificacionClick = {}
+            onEditarClick = {},
+            onActualizarClick = {},
+            onEnviarUtpClick = {},
+            onNuevaPlanificacionClick = {},
+            onEliminarClick = {},
+            mostrarEliminar = true
         )
     }
 }

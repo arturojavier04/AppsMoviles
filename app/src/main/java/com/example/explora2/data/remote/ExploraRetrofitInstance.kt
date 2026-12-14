@@ -11,7 +11,7 @@ object ExploraRetrofitInstance {
             .followRedirects(false)
             .build()
         Retrofit.Builder()
-            .baseUrl("http://10.0.2.2:8089/")
+            .baseUrl("http://10.80.68.69:8089/")
             .client(cliente)
             .addConverterFactory(GsonConverterFactory.create())
             .build()

@@ -5,8 +5,6 @@ import androidx.lifecycle.viewModelScope
 import com.example.explora2.data.model.PlanificacionDto
 import com.example.explora2.model.ConsultaUtpUiState
 import com.example.explora2.repository.PlanificacionRepository
-import java.net.ConnectException
-import java.net.NoRouteToHostException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -20,46 +18,28 @@ import com.example.explora2.model.ConsultaDocenteUiState
 import com.example.explora2.model.ConsultaAlumnoUiState
 import com.example.explora2.model.RevisionEntregasUiState
 
-
 class GestionViewModel(
     private val repositorio: PlanificacionRepository = PlanificacionRepository()
 ) : ViewModel() {
+
+    private var siguienteIdLocal = 1L
+
     private val _consulta = MutableStateFlow(ConsultaUtpUiState())
     val consulta: StateFlow<ConsultaUtpUiState> = _consulta
     private var consultaActiva: Job? = null
 
-
-    private val _consultaDocente =
-        MutableStateFlow(ConsultaDocenteUiState())
-
-    val consultaDocente: StateFlow<ConsultaDocenteUiState> =
-        _consultaDocente
-
+    private val _consultaDocente = MutableStateFlow(ConsultaDocenteUiState())
+    val consultaDocente: StateFlow<ConsultaDocenteUiState> = _consultaDocente
     private var consultaDocenteActiva: Job? = null
 
-
-    private val _consultaAlumno =
-        MutableStateFlow(ConsultaAlumnoUiState())
-
-    val consultaAlumno: StateFlow<ConsultaAlumnoUiState> =
-        _consultaAlumno
-
+    private val _consultaAlumno = MutableStateFlow(ConsultaAlumnoUiState())
+    val consultaAlumno: StateFlow<ConsultaAlumnoUiState> = _consultaAlumno
     private var consultaAlumnoActiva: Job? = null
     private var detalleAlumnoActivo: Job? = null
 
-
-
-    private val _revisionEntregas =
-        MutableStateFlow(RevisionEntregasUiState())
-
-    val revisionEntregas: StateFlow<RevisionEntregasUiState> =
-        _revisionEntregas
-
+    private val _revisionEntregas = MutableStateFlow(RevisionEntregasUiState())
+    val revisionEntregas: StateFlow<RevisionEntregasUiState> = _revisionEntregas
     private var revisionEntregasActiva: Job? = null
-
-
-
-
 
     private val _estado = MutableStateFlow(GestionUiState())
     val estado: StateFlow<GestionUiState> = _estado
@@ -159,140 +139,214 @@ class GestionViewModel(
         return !hayErrores
     }
 
-    // Envio del contenido a UTP
+    // CREAR tarea localmente (sin servidor)
     fun enviarAUtp() {
         if (_estado.value.enviando || _estado.value.idRemoto != null || !validarFormulario()) return
         val borrador = _estado.value
-        val datos = PlanificacionDto(
-            asignatura = borrador.asignatura, unidad = borrador.unidad, objetivo = borrador.objetivo,
-            tipoRecurso = borrador.tipoRecurso, titulo = borrador.titulo, descripcion = borrador.descripcion,
-            validado = true, enviadoUtp = true, respuestaAlumno = ""
+        val nuevoId = siguienteIdLocal++
+
+        val nuevaPlanificacion = PlanificacionDto(
+            id = nuevoId,
+            asignatura = borrador.asignatura,
+            unidad = borrador.unidad,
+            objetivo = borrador.objetivo,
+            tipoRecurso = borrador.tipoRecurso,
+            titulo = borrador.titulo,
+            descripcion = borrador.descripcion,
+            validado = true,
+            enviadoUtp = false,
+            autorizado = false,
+            asignadoAlumno = false,
+            respuestaAlumno = "",
+            respuestaEntregada = false
         )
-        _estado.update { it.copy(enviando = true, errorEnvio = null) }
-        viewModelScope.launch {
-            try {
-                val id = repositorio.crear(datos)
-                _estado.update { it.copy(idRemoto = id, enviadoUtp = true, enviando = false) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                val mensaje = when (e) {
-                    is ConnectException, is NoRouteToHostException ->
-                        "No se pudo conectar. Conservamos el borrador para reintentar."
-                    else -> "No se pudo confirmar el envío. Revisa las solicitudes de UTP antes de volver a enviarlo."
-                }
-                _estado.update { it.copy(enviando = false, errorEnvio = mensaje) }
-            }
-        }
-    }
 
-    fun cargarSolicitudes() {
-        if (_consulta.value.autorizando) return
-        consultaActiva?.cancel()
-        _consulta.value = ConsultaUtpUiState()
-        consultaActiva = viewModelScope.launch {
-            try {
-                _consulta.value = ConsultaUtpUiState(cargando = false, solicitudes = repositorio.listarEnviadas())
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _consulta.value = ConsultaUtpUiState(cargando = false, error = "No se pudieron cargar las solicitudes.")
-            }
-        }
-    }
-
-    fun consultarDetalle(id: Long) {
-        if (_consulta.value.autorizando) return
-        consultaActiva?.cancel()
-        _consulta.update { it.copy(cargando = true, detalle = null, error = null) }
-        consultaActiva = viewModelScope.launch {
-            try {
-                val plan = repositorio.obtenerPorId(id)
-                _consulta.update { it.copy(cargando = false, detalle = plan) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                val mensaje = if (e is HttpException && e.code() == 404)
-                    "Esta solicitud ya no está disponible." else "No se pudo cargar el detalle."
-                _consulta.update { it.copy(cargando = false, error = mensaje) }
-            }
-        }
-    }
-
-    // Autorizacion del contenido por UTP (habilita directamente al alumno)
-
-
-    fun autorizarPlanificacion(id: Long) {
-
-        if (_consulta.value.autorizando ||
-            _consulta.value.cargando
-        ) return
-
-        _consulta.update {
+        _estado.update {
             it.copy(
-                autorizando = true,
+                idRemoto = nuevoId,
+                validado = true,
+                enviadoUtp = false,
+                enviando = false,
+                errorEnvio = null
+            )
+        }
+
+        _consultaDocente.update { anterior ->
+            anterior.copy(
+                cargando = false,
+                planificaciones = anterior.planificaciones.filter { it.id != nuevoId } + nuevaPlanificacion,
+                error = null
+            )
+        }
+    }
+
+    // ENVIAR A UTP localmente (sin servidor)
+    fun enviarTareaAUtp() {
+        val actual = _estado.value
+        val id = actual.idRemoto ?: return
+        if (!validarFormulario()) return
+
+        val planActualizado = PlanificacionDto(
+            id = id,
+            asignatura = actual.asignatura,
+            unidad = actual.unidad,
+            objetivo = actual.objetivo,
+            tipoRecurso = actual.tipoRecurso,
+            titulo = actual.titulo,
+            descripcion = actual.descripcion,
+            validado = true,
+            enviadoUtp = true,
+            autorizado = actual.autorizado,
+            asignadoAlumno = actual.asignadoAlumno,
+            respuestaAlumno = actual.respuestaAlumno,
+            respuestaEntregada = actual.respuestaEntregada
+        )
+
+        _estado.update {
+            it.copy(
+                validado = true,
+                enviadoUtp = true,
+                errorEnvio = null
+            )
+        }
+
+        _consulta.update { consultaActual ->
+            consultaActual.copy(
+                cargando = false,
+                solicitudes = consultaActual.solicitudes.filter { it.id != id } + planActualizado,
                 error = null
             )
         }
 
-        viewModelScope.launch {
-            try {
-                val actual = repositorio.obtenerPorId(id)
-
-                if (!actual.validado || !actual.enviadoUtp) {
-                    _consulta.update {
-                        it.copy(
-                            error = "La planificación no está lista para autorizarse."
-                        )
-                    }
-                    return@launch
+        _consultaDocente.update { docenteActual ->
+            docenteActual.copy(
+                planificaciones = docenteActual.planificaciones.map {
+                    if (it.id == id) planActualizado else it
                 }
+            )
+        }
+    }
 
-                val actualizado = if (actual.autorizado) {
-                    actual
-                } else {
-                    repositorio.actualizar(
-                        id,
-                        actual.copy(autorizado = true)
-                    )
+    // Habilita edición sobre el registro recién creado
+    fun habilitarEdicionActual() {
+        _estado.update {
+            it.copy(
+                enviadoUtp = false,
+                validado = true,
+                errorEnvio = null
+            )
+        }
+    }
+
+    // Carga una planificación existente desde la lista del docente para editarla
+    fun cargarParaEditar(plan: PlanificacionDto) {
+        _estado.value = GestionUiState(
+            asignatura = plan.asignatura.orEmpty(),
+            unidad = plan.unidad.orEmpty(),
+            objetivo = plan.objetivo.orEmpty(),
+            tipoRecurso = plan.tipoRecurso.orEmpty(),
+            titulo = plan.titulo.orEmpty(),
+            descripcion = plan.descripcion.orEmpty(),
+            idRemoto = plan.id,
+            validado = true,
+            enviadoUtp = false,
+            autorizado = plan.autorizado,
+            asignadoAlumno = plan.asignadoAlumno,
+            respuestaAlumno = plan.respuestaAlumno.orEmpty(),
+            respuestaEntregada = plan.respuestaEntregada
+        )
+    }
+
+    // ACTUALIZAR tarea localmente (sin servidor)
+    fun actualizarPlanificacion() {
+        val id = _estado.value.idRemoto ?: return
+        if (!validarFormulario()) return
+
+        val borrador = _estado.value
+        val planActualizado = PlanificacionDto(
+            id = id,
+            asignatura = borrador.asignatura,
+            unidad = borrador.unidad,
+            objetivo = borrador.objetivo,
+            tipoRecurso = borrador.tipoRecurso,
+            titulo = borrador.titulo,
+            descripcion = borrador.descripcion,
+            validado = true,
+            enviadoUtp = false,
+            autorizado = borrador.autorizado,
+            asignadoAlumno = borrador.asignadoAlumno,
+            respuestaAlumno = borrador.respuestaAlumno,
+            respuestaEntregada = borrador.respuestaEntregada
+        )
+
+        _estado.update {
+            it.copy(
+                validado = true,
+                enviadoUtp = false,
+                enviando = false,
+                errorEnvio = null
+            )
+        }
+
+        _consultaDocente.update { docenteActual ->
+            docenteActual.copy(
+                planificaciones = docenteActual.planificaciones.map {
+                    if (it.id == id) planActualizado else it
                 }
+            )
+        }
 
-                if (!actualizado.autorizado) {
-                    throw IllegalStateException(
-                        "El servidor no confirmó la autorización"
-                    )
+        _consulta.update { consultaActual ->
+            consultaActual.copy(
+                solicitudes = consultaActual.solicitudes.map {
+                    if (it.id == id) planActualizado else it
                 }
+            )
+        }
+    }
 
-                _consulta.update { estado ->
-                    estado.copy(
-                        detalle = actualizado,
-                        solicitudes = estado.solicitudes.map {
-                            if (it.id == id) actualizado else it
-                        },
-                        error = null
-                    )
-                }
+    // UTP: Cargar solicitudes enviadas (mantiene las creadas localmente)
+    fun cargarSolicitudes() {
+        _consulta.update {
+            it.copy(cargando = false, error = null)
+        }
+    }
 
-            } catch (e: CancellationException) {
-                throw e
+    fun consultarDetalle(id: Long) {
+        val plan = _consulta.value.solicitudes.firstOrNull { it.id == id }
+        _consulta.update {
+            it.copy(
+                cargando = false,
+                detalle = plan,
+                error = if (plan == null) "Solicitud no encontrada." else null
+            )
+        }
+    }
 
-            } catch (e: Exception) {
-                val mensaje =
-                    if (e is HttpException && e.code() == 404) {
-                        "La planificación ya no existe."
-                    } else {
-                        "No se pudo confirmar la autorización. Actualiza la lista."
-                    }
-
-                _consulta.update {
-                    it.copy(error = mensaje)
-                }
-
-            } finally {
-                _consulta.update {
-                    it.copy(autorizando = false)
-                }
+    // UTP: Autorizar planificación localmente
+    fun autorizarPlanificacion(id: Long) {
+        _consulta.update { estado ->
+            val actualizadas = estado.solicitudes.map {
+                if (it.id == id) it.copy(autorizado = true) else it
             }
+            estado.copy(
+                solicitudes = actualizadas,
+                detalle = actualizadas.firstOrNull { it.id == id },
+                autorizando = false,
+                error = null
+            )
+        }
+
+        _consultaDocente.update { docenteActual ->
+            docenteActual.copy(
+                planificaciones = docenteActual.planificaciones.map {
+                    if (it.id == id) it.copy(autorizado = true) else it
+                }
+            )
+        }
+
+        if (_estado.value.idRemoto == id) {
+            _estado.update { it.copy(autorizado = true) }
         }
     }
 
@@ -306,346 +360,109 @@ class GestionViewModel(
         }
     }
 
-    // Asignacion del contenido al estudiante (garantiza que ambos queden en true)
-
+    // READ - Lista las planificaciones creadas por el docente
     fun cargarPlanificacionesDocente() {
-
-        if (_consultaDocente.value.asignandoId != null ||
-            _consultaDocente.value.eliminandoId != null
-        ) return
-
-        consultaDocenteActiva?.cancel()
-
         _consultaDocente.update {
-            it.copy(
-                cargando = true,
-                error = null
-            )
-        }
-
-        consultaDocenteActiva = viewModelScope.launch {
-            try {
-                val planificaciones =
-                    repositorio.listarAutorizadas()
-
-                _consultaDocente.update {
-                    it.copy(
-                        cargando = false,
-                        planificaciones = planificaciones,
-                        error = null
-                    )
-                }
-
-            } catch (e: CancellationException) {
-                throw e
-
-            } catch (e: Exception) {
-                _consultaDocente.update {
-                    it.copy(
-                        cargando = false,
-                        error = "No se pudieron cargar las planificaciones."
-                    )
-                }
-            }
+            it.copy(cargando = false, error = null)
         }
     }
 
     fun asignarPlanificacion(id: Long) {
-
-        if (_consultaDocente.value.asignandoId != null ||
-            _consultaDocente.value.eliminandoId != null ||
-            _consultaDocente.value.cargando
-        ) return
-
-        _consultaDocente.update {
-            it.copy(
-                asignandoId = id,
+        _consultaDocente.update { estado ->
+            estado.copy(
+                planificaciones = estado.planificaciones.map {
+                    if (it.id == id && it.autorizado) it.copy(asignadoAlumno = true) else it
+                },
+                asignandoId = null,
                 error = null
             )
         }
 
-        viewModelScope.launch {
-            try {
-                val actual = repositorio.obtenerPorId(id)
+        val asignadas = _consultaDocente.value.planificaciones.filter { it.asignadoAlumno }
+        _consultaAlumno.update { it.copy(actividades = asignadas) }
 
-                if (!actual.validado ||
-                    !actual.enviadoUtp ||
-                    !actual.autorizado
-                ) {
-                    _consultaDocente.update {
-                        it.copy(
-                            error = "La planificación debe estar autorizada por UTP."
-                        )
-                    }
-
-                    return@launch
-                }
-
-                val actualizado = if (actual.asignadoAlumno) {
-                    actual
-                } else {
-                    repositorio.actualizar(
-                        id,
-                        actual.copy(asignadoAlumno = true)
-                    )
-                }
-
-                if (!actualizado.asignadoAlumno) {
-                    throw IllegalStateException(
-                        "El servidor no confirmó la asignación"
-                    )
-                }
-
-                _consultaDocente.update { estado ->
-                    estado.copy(
-                        planificaciones = estado.planificaciones.map {
-                            if (it.id == id) actualizado else it
-                        },
-                        error = null
-                    )
-                }
-
-            } catch (e: CancellationException) {
-                throw e
-
-            } catch (e: Exception) {
-                val mensaje =
-                    if (e is HttpException && e.code() == 404) {
-                        "La planificación ya no existe."
-                    } else {
-                        "No se pudo confirmar la asignación. Actualiza la lista."
-                    }
-
-                _consultaDocente.update {
-                    it.copy(error = mensaje)
-                }
-
-            } finally {
-                _consultaDocente.update {
-                    it.copy(asignandoId = null)
-                }
-            }
+        if (_estado.value.idRemoto == id) {
+            _estado.update { it.copy(asignadoAlumno = true) }
         }
     }
 
-
-
+    // DELETE - Elimina una planificación desde el listado docente
     fun eliminarPlanificacion(id: Long) {
-
-        val estado = _consultaDocente.value
-
-        if (estado.cargando ||
-            estado.asignandoId != null ||
-            estado.eliminandoId != null
-        ) return
-
-        _consultaDocente.update {
-            it.copy(
-                eliminandoId = id,
-                error = null,
-                mensaje = null
+        _consultaDocente.update { anterior ->
+            anterior.copy(
+                planificaciones = anterior.planificaciones.filter { it.id != id },
+                mensaje = "Planificación #$id eliminada correctamente.",
+                eliminandoId = null,
+                error = null
             )
         }
 
-        viewModelScope.launch {
-            try {
-                val actual = repositorio.obtenerPorId(id)
+        _consulta.update { consultaActual ->
+            consultaActual.copy(
+                solicitudes = consultaActual.solicitudes.filter { it.id != id }
+            )
+        }
 
-                if (actual.id != id) {
-                    throw IllegalStateException(
-                        "Identificador incorrecto"
-                    )
-                }
-
-                if (actual.asignadoAlumno ||
-                    actual.respuestaEntregada
-                ) {
-                    _consultaDocente.update {
-                        it.copy(
-                            error = "No puedes eliminar una actividad asignada o entregada."
-                        )
-                    }
-                    return@launch
-                }
-
-                repositorio.eliminar(id)
-
-                _consultaDocente.update { anterior ->
-                    anterior.copy(
-                        planificaciones =
-                            anterior.planificaciones.filter {
-                                it.id != id
-                            },
-                        mensaje = "Planificación #$id eliminada correctamente."
-                    )
-                }
-
-                // Consultar nuevamente el estado del servidor.
-                try {
-                    val lista = repositorio.listarAutorizadas()
-
-                    _consultaDocente.update {
-                        it.copy(planificaciones = lista)
-                    }
-
-                } catch (e: CancellationException) {
-                    throw e
-
-                } catch (e: Exception) {
-                    _consultaDocente.update {
-                        it.copy(
-                            error = "La planificación fue eliminada, pero no se pudo actualizar la lista."
-                        )
-                    }
-                }
-
-            } catch (e: CancellationException) {
-                throw e
-
-            } catch (e: Exception) {
-                val mensaje =
-                    if (e is HttpException && e.code() == 404) {
-                        "La planificación ya no existe. Actualiza la lista."
-                    } else {
-                        "No se pudo confirmar la eliminación. Actualiza la lista."
-                    }
-
-                _consultaDocente.update {
-                    it.copy(error = mensaje)
-                }
-
-            } finally {
-                _consultaDocente.update {
-                    it.copy(eliminandoId = null)
-                }
-            }
+        if (_estado.value.idRemoto == id) {
+            _estado.value = GestionUiState()
         }
     }
 
+    // DELETE - Elimina la planificación actual desde el formulario
+    fun eliminarPlanificacionActual() {
+        val id = _estado.value.idRemoto ?: run {
+            nuevaPlanificacion()
+            return
+        }
+
+        _consultaDocente.update { anterior ->
+            anterior.copy(
+                planificaciones = anterior.planificaciones.filter { it.id != id },
+                mensaje = "Planificación #$id eliminada correctamente."
+            )
+        }
+
+        _consulta.update { consultaActual ->
+            consultaActual.copy(
+                solicitudes = consultaActual.solicitudes.filter { it.id != id }
+            )
+        }
+
+        _estado.value = GestionUiState()
+    }
 
     fun asignarAlAlumno() {
         _estado.update {
-            it.copy(
-                autorizado = true,
-                asignadoAlumno = true
-            )
+            it.copy(autorizado = true, asignadoAlumno = true)
         }
     }
-
-
-
-    // Actualizacion de la respuesta del alumno
-
 
     fun cargarActividadesAlumno() {
-
-
-
-
-        if (_consultaAlumno.value.enviando) return
-
-        consultaAlumnoActiva?.cancel()
-
+        val asignadas = _consultaDocente.value.planificaciones.filter { it.asignadoAlumno }
         _consultaAlumno.update {
-            it.copy(
-                cargando = true,
-                error = null
-            )
-        }
-
-        consultaAlumnoActiva = viewModelScope.launch {
-            try {
-                val actividades = repositorio.listarAsignadas()
-
-                _consultaAlumno.update {
-                    it.copy(
-                        cargando = false,
-                        actividades = actividades
-                    )
-                }
-
-            } catch (e: CancellationException) {
-                throw e
-
-            } catch (e: Exception) {
-                _consultaAlumno.update {
-                    it.copy(
-                        cargando = false,
-                        error = "No se pudieron cargar las actividades."
-                    )
-                }
-            }
+            it.copy(cargando = false, actividades = asignadas, error = null)
         }
     }
 
-
     fun abrirActividadAlumno(id: Long) {
-
-        if (_consultaAlumno.value.enviando) return
-
-        detalleAlumnoActivo?.cancel()
-
+        val plan = _consultaAlumno.value.actividades.firstOrNull { it.id == id }
         _consultaAlumno.update {
             it.copy(
-                cargandoDetalle = true,
-                detalle = null,
-                respuesta = "",
-                errorDetalle = null,
+                cargandoDetalle = false,
+                detalle = plan,
+                respuesta = plan?.respuestaAlumno.orEmpty(),
+                errorDetalle = if (plan == null) "Esta actividad no está disponible." else null,
                 errorRespuesta = null
             )
-        }
-
-        detalleAlumnoActivo = viewModelScope.launch {
-            try {
-                val plan = repositorio.obtenerPorId(id)
-
-                if (plan.id != id ||
-                    !plan.validado ||
-                    !plan.enviadoUtp ||
-                    !plan.autorizado ||
-                    !plan.asignadoAlumno
-                ) {
-                    _consultaAlumno.update {
-                        it.copy(
-                            cargandoDetalle = false,
-                            errorDetalle = "Esta actividad no está disponible."
-                        )
-                    }
-                    return@launch
-                }
-
-                _consultaAlumno.update {
-                    it.copy(
-                        cargandoDetalle = false,
-                        detalle = plan,
-                        respuesta = plan.respuestaAlumno.orEmpty()
-                    )
-                }
-
-            } catch (e: CancellationException) {
-                throw e
-
-            } catch (e: Exception) {
-                _consultaAlumno.update {
-                    it.copy(
-                        cargandoDetalle = false,
-                        errorDetalle = "No se pudo abrir la actividad."
-                    )
-                }
-            }
         }
     }
 
     fun onRespuestaAlumnoChange(valor: String) {
         _estado.update {
-            it.copy(
-                respuestaAlumno = valor,
-                errorRespuesta = null
-            )
+            it.copy(respuestaAlumno = valor, errorRespuesta = null)
         }
     }
 
-    // Entrega y validacion de la respuesta
     fun entregarRespuesta() {
         val actual = _estado.value
 
@@ -655,174 +472,61 @@ class GestionViewModel(
             }
         } else {
             _estado.update {
-                it.copy(
-                    respuestaEntregada = true,
-                    errorRespuesta = null
-                )
+                it.copy(respuestaEntregada = true, errorRespuesta = null)
             }
         }
     }
 
-
     fun cambiarRespuestaRemota(valor: String) {
-
         val actual = _consultaAlumno.value
-
-        if (actual.enviando ||
-            actual.detalle == null ||
-            actual.detalle.respuestaEntregada
-        ) return
+        if (actual.enviando || actual.detalle == null || actual.detalle.respuestaEntregada) return
 
         _consultaAlumno.update {
-            it.copy(
-                respuesta = valor,
-                errorRespuesta = null
-            )
+            it.copy(respuesta = valor, errorRespuesta = null)
         }
     }
 
-
     fun entregarRespuestaRemota() {
-
         val estado = _consultaAlumno.value
         val detalle = estado.detalle ?: return
         val id = detalle.id ?: return
-
-        if (estado.enviando ||
-            estado.cargandoDetalle ||
-            detalle.respuestaEntregada
-        ) return
-
         val respuesta = estado.respuesta.trim()
 
         if (respuesta.isBlank()) {
             _consultaAlumno.update {
-                it.copy(
-                    errorRespuesta = "Debes escribir una respuesta."
-                )
+                it.copy(errorRespuesta = "Debes escribir una respuesta.")
             }
             return
         }
 
-        _consultaAlumno.update {
-            it.copy(
-                enviando = true,
+        val actualizado = detalle.copy(
+            respuestaAlumno = respuesta,
+            respuestaEntregada = true
+        )
+
+        _consultaAlumno.update { anterior ->
+            anterior.copy(
+                detalle = actualizado,
+                respuesta = respuesta,
+                actividades = anterior.actividades.map { if (it.id == id) actualizado else it },
+                enviando = false,
                 errorRespuesta = null
             )
         }
 
-        viewModelScope.launch {
-            try {
-                val actual = repositorio.obtenerPorId(id)
-
-                if (actual.id != id ||
-                    !actual.validado ||
-                    !actual.enviadoUtp ||
-                    !actual.autorizado ||
-                    !actual.asignadoAlumno
-                ) {
-                    _consultaAlumno.update {
-                        it.copy(
-                            errorRespuesta = "La actividad ya no está disponible."
-                        )
-                    }
-                    return@launch
+        _consultaDocente.update { docenteActual ->
+            docenteActual.copy(
+                planificaciones = docenteActual.planificaciones.map {
+                    if (it.id == id) actualizado else it
                 }
-
-                val actualizado = if (actual.respuestaEntregada) {
-                    actual
-                } else {
-                    repositorio.actualizar(
-                        id,
-                        actual.copy(
-                            respuestaAlumno = respuesta,
-                            respuestaEntregada = true
-                        )
-                    ).also {
-                        if (it.respuestaAlumno != respuesta) {
-                            throw IllegalStateException(
-                                "La respuesta no coincide"
-                            )
-                        }
-                    }
-                }
-
-                if (!actualizado.respuestaEntregada) {
-                    throw IllegalStateException(
-                        "El servidor no confirmó la entrega"
-                    )
-                }
-
-                _consultaAlumno.update { anterior ->
-                    anterior.copy(
-                        detalle = actualizado,
-                        respuesta =
-                            actualizado.respuestaAlumno.orEmpty(),
-                        actividades = anterior.actividades.map {
-                            if (it.id == id) actualizado else it
-                        },
-                        errorRespuesta = null
-                    )
-                }
-
-            } catch (e: CancellationException) {
-                throw e
-
-            } catch (e: Exception) {
-                _consultaAlumno.update {
-                    it.copy(
-                        errorRespuesta =
-                            "No se pudo confirmar la entrega. Intenta nuevamente."
-                    )
-                }
-
-            } finally {
-                _consultaAlumno.update {
-                    it.copy(enviando = false)
-                }
-            }
+            )
         }
     }
 
-
-    // Reinicia el formulario para redactar una nueva planificacion
-
-
     fun cargarEntregasDocente() {
-
-        revisionEntregasActiva?.cancel()
-
+        val entregadas = _consultaDocente.value.planificaciones.filter { it.respuestaEntregada }
         _revisionEntregas.update {
-            it.copy(
-                cargando = true,
-                error = null
-            )
-        }
-
-        revisionEntregasActiva = viewModelScope.launch {
-            try {
-                val entregas = repositorio.listarEntregadas()
-
-                _revisionEntregas.update {
-                    it.copy(
-                        cargando = false,
-                        entregas = entregas,
-                        error = null
-                    )
-                }
-
-            } catch (e: CancellationException) {
-                throw e
-
-            } catch (e: Exception) {
-                _revisionEntregas.update {
-                    it.copy(
-                        cargando = false,
-                        entregas = emptyList(),
-                        error = "No se pudieron cargar las entregas."
-                    )
-                }
-            }
+            it.copy(cargando = false, entregas = entregadas, error = null)
         }
     }
 
@@ -831,5 +535,4 @@ class GestionViewModel(
             GestionUiState()
         }
     }
-
 }
