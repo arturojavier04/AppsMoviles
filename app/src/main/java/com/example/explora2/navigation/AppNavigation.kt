@@ -1,28 +1,36 @@
 package com.example.explora2.navigation
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.material3.Text
-import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
-import androidx.navigation.NavType
-import androidx.navigation.navArgument
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import com.example.explora2.viewmodel.ConfiguracionExamenViewModel
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.example.explora2.model.RolUsuario
 
 // Inicio
 import com.example.explora2.ui.screens.inicio.HomeScreen
 
-// Perfiles
+// Admin
+import com.example.explora2.ui.screens.admin.PanelAdminScreen
+
+// Perfiles y Cuenta
 import com.example.explora2.ui.screens.perfiles.PerfilesScreen
 import com.example.explora2.ui.screens.perfiles.RegistroAccesoScreen
 import com.example.explora2.ui.screens.perfiles.FichaRegistroScreen
 import com.example.explora2.ui.screens.perfiles.AvatarPersonalizacionScreen
+import com.example.explora2.ui.screens.perfiles.LoginCuentaScreen
+import com.example.explora2.ui.screens.perfiles.RecuperarContrasenaScreen
+import com.example.explora2.ui.screens.perfiles.EditarPerfilScreen
 
 // Docentes
 import com.example.explora2.ui.screens.docentes.PanelDocenteScreen
@@ -44,6 +52,7 @@ import com.example.explora2.ui.screens.utp.AutorizacionUtpScreen
 import com.example.explora2.ui.screens.utp.InformeUtpScreen
 
 // ViewModels
+import com.example.explora2.viewmodel.ConfiguracionExamenViewModel
 import com.example.explora2.viewmodel.UsuarioViewModel
 import com.example.explora2.viewmodel.PersonalizacionViewModel
 import com.example.explora2.viewmodel.GestionViewModel
@@ -54,7 +63,11 @@ sealed class Screen(val route: String) {
     data object Home : Screen("home_screen")
     data object SelectorPerfil : Screen("selector_perfil")
 
-    // Registro y personalizacion
+    // Cuenta, registro y personalizacion
+    data object LoginUsuario : Screen("login_usuario")
+    data object RecuperarContrasena : Screen("recuperar_contrasena")
+    data object EditarPerfil : Screen("editar_perfil")
+    data object PanelAdmin : Screen("panel_admin")
     data object RegistroAcceso : Screen("registro_acceso")
     data object ResumenRegistro : Screen("resumen_registro")
     data object MiAvatar : Screen("mi_avatar")
@@ -94,19 +107,85 @@ fun AppNavigation() {
     val gestionViewModel: GestionViewModel = viewModel()
     val configuracionExamenViewModel: ConfiguracionExamenViewModel = viewModel()
 
+    val estadoUsuario by usuarioViewModel.estado.collectAsState()
+
     NavHost(
         navController = navController,
         startDestination = Screen.SelectorPerfil.route
     ) {
 
-        // SELECCION Y REGISTRO
+        // SELECCION, CUENTA Y REGISTRO
 
         composable(Screen.SelectorPerfil.route) {
-            PerfilesScreen(navController = navController)
+            PerfilesScreen(
+                navController = navController,
+                onSeleccionarRol = usuarioViewModel::onRolChange
+            )
         }
 
         composable(Screen.Home.route) {
             HomeScreen(navController = navController)
+        }
+
+        composable(Screen.LoginUsuario.route) {
+            LoginCuentaScreen(
+                estado = estadoUsuario,
+                onCorreoChange = usuarioViewModel::onCorreoChange,
+                onClaveChange = usuarioViewModel::onClaveChange,
+                onRolChange = usuarioViewModel::onRolChange,
+                onLoginClick = {
+                    usuarioViewModel.iniciarSesion { rol ->
+                        val destino = when (rol) {
+                            RolUsuario.DOCENTE -> Screen.PanelDocente.route
+                            RolUsuario.UTP -> Screen.PanelUtp.route
+                            RolUsuario.ALUMNO -> Screen.PanelEstudiante.route
+                            RolUsuario.ADMINISTRADOR -> Screen.PanelAdmin.route
+                        }
+                        navController.navigate(destino)
+                    }
+                },
+                onIrRecuperarClick = { navController.navigate(Screen.RecuperarContrasena.route) },
+                onIrRegistroClick = { navController.navigate(Screen.RegistroAcceso.route) },
+                onCargarSoporteClick = usuarioViewModel::cargarCredencialesSoporteAdmin
+            )
+        }
+
+        composable(Screen.RecuperarContrasena.route) {
+            RecuperarContrasenaScreen(
+                correo = estadoUsuario.correoRecuperacion,
+                nuevaClave = estadoUsuario.nuevaClaveRecuperacion,
+                errorCorreo = estadoUsuario.errores.recuperacion,
+                mensajeEstado = estadoUsuario.mensajeEstado,
+                onCorreoChange = usuarioViewModel::onCorreoRecuperacionChange,
+                onNuevaClaveChange = usuarioViewModel::onNuevaClaveRecuperacionChange,
+                onRecuperarClick = usuarioViewModel::restablecerContrasena,
+                onVolverLoginClick = { navController.popBackStack() }
+            )
+        }
+
+        composable(Screen.EditarPerfil.route) {
+            EditarPerfilScreen(
+                estado = estadoUsuario,
+                onNombreChange = usuarioViewModel::onNombreChange,
+                onCorreoChange = usuarioViewModel::onCorreoChange,
+                onDireccionChange = usuarioViewModel::onDireccionChange,
+                onRolChange = usuarioViewModel::onRolChange,
+                onGuardarCambiosClick = usuarioViewModel::guardarPerfilActualizado,
+                onIrAvatarClick = { navController.navigate(Screen.MiAvatar.route) }
+            )
+        }
+
+        composable(Screen.PanelAdmin.route) {
+            PanelAdminScreen(
+                estadoUsuario = estadoUsuario,
+                onCambiarRolActivo = usuarioViewModel::onRolChange,
+                onIrEditarPerfil = { navController.navigate(Screen.EditarPerfil.route) },
+                onIrAvatar = { navController.navigate(Screen.MiAvatar.route) },
+                onIrPanelDocente = { navController.navigate(Screen.PanelDocente.route) },
+                onIrPanelUtp = { navController.navigate(Screen.PanelUtp.route) },
+                onIrPanelEstudiante = { navController.navigate(Screen.PanelEstudiante.route) },
+                onVolverPerfiles = { navController.navigate(Screen.SelectorPerfil.route) }
+            )
         }
 
         composable(Screen.RegistroAcceso.route) {
@@ -135,7 +214,7 @@ fun AppNavigation() {
             val estado by gestionViewModel.estado.collectAsState()
             val consultaAlumno by gestionViewModel.consultaAlumno.collectAsState()
 
-            androidx.compose.runtime.LaunchedEffect(Unit) {
+            LaunchedEffect(Unit) {
                 gestionViewModel.cargarActividadesAlumno()
             }
 
@@ -205,7 +284,7 @@ fun AppNavigation() {
             val id = entrada.arguments?.getLong("id") ?: -1L
             val consulta by gestionViewModel.consultaAlumno.collectAsState()
 
-            androidx.compose.runtime.LaunchedEffect(id) {
+            LaunchedEffect(id) {
                 gestionViewModel.abrirActividadAlumno(id)
             }
 
@@ -247,7 +326,7 @@ fun AppNavigation() {
             val estado by gestionViewModel.estado.collectAsState()
             val consultaDocente by gestionViewModel.consultaDocente.collectAsState()
 
-            androidx.compose.runtime.LaunchedEffect(Unit) {
+            LaunchedEffect(Unit) {
                 gestionViewModel.cargarPlanificacionesDocente()
             }
 
@@ -269,7 +348,7 @@ fun AppNavigation() {
         composable(Screen.ConfiguracionExamen.route) {
             val configuracion by configuracionExamenViewModel.estado.collectAsState()
 
-            androidx.compose.runtime.LaunchedEffect(Unit) {
+            LaunchedEffect(Unit) {
                 configuracionExamenViewModel.cargar()
             }
 
@@ -286,7 +365,7 @@ fun AppNavigation() {
             val estado by gestionViewModel.estado.collectAsState()
             val revisionEntregas by gestionViewModel.revisionEntregas.collectAsState()
 
-            androidx.compose.runtime.LaunchedEffect(Unit) {
+            LaunchedEffect(Unit) {
                 gestionViewModel.cargarEntregasDocente()
             }
 
@@ -332,7 +411,7 @@ fun AppNavigation() {
             val estado by gestionViewModel.estado.collectAsState()
             val consulta by gestionViewModel.consulta.collectAsState()
 
-            androidx.compose.runtime.LaunchedEffect(Unit) {
+            LaunchedEffect(Unit) {
                 gestionViewModel.cargarSolicitudes()
             }
 

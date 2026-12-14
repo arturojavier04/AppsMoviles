@@ -25,21 +25,21 @@ fun PerfilesScreen(
     PerfilesContent(
         onDocenteClick = {
             onSeleccionarRol(RolUsuario.DOCENTE)
-            navController.navigate(Screen.PanelDocente.route)
+            navController.navigate(Screen.LoginUsuario.route)
         },
         onUtpClick = {
             onSeleccionarRol(RolUsuario.UTP)
-            navController.navigate(Screen.PanelUtp.route)
+            navController.navigate(Screen.LoginUsuario.route)
         },
         onEstudianteClick = {
             onSeleccionarRol(RolUsuario.ALUMNO)
-            navController.navigate(Screen.PanelEstudiante.route)
+            navController.navigate(Screen.LoginUsuario.route)
         },
         onAdminClick = {
             onSeleccionarRol(RolUsuario.ADMINISTRADOR)
-            navController.navigate("panel_admin")
+            navController.navigate(Screen.LoginUsuario.route)
         },
-        onLoginClick = { navController.navigate("login_usuario") },
+        onLoginClick = { navController.navigate(Screen.LoginUsuario.route) },
         onRegistroClick = { navController.navigate(Screen.RegistroAcceso.route) }
     )
 }
@@ -181,7 +181,7 @@ fun PerfilesContent(
                 }
             }
 
-            // 4. Administrador (4.º rol)
+            // 4. Administrador
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),

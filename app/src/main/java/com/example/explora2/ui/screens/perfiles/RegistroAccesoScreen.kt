@@ -1,5 +1,6 @@
 package com.example.explora2.ui.screens.perfiles
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -13,6 +14,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import com.example.explora2.model.RolUsuario
 import com.example.explora2.model.UsuarioErrores
 import com.example.explora2.model.UsuarioUiState
 import com.example.explora2.viewmodel.UsuarioViewModel
@@ -30,6 +32,7 @@ fun RegistroAccesoScreen(
         onCorreoChange = viewModel::onCorreoChange,
         onClaveChange = viewModel::onClaveChange,
         onDireccionChange = viewModel::onDireccionChange,
+        onRolChange = viewModel::onRolChange,
         onAceptarTerminosChange = viewModel::onAceptarTerminosChange,
         onGuardarClick = {
             if (viewModel.validarFormulario()) {
@@ -47,6 +50,7 @@ fun RegistroAccesoContent(
     onCorreoChange: (String) -> Unit,
     onClaveChange: (String) -> Unit,
     onDireccionChange: (String) -> Unit,
+    onRolChange: (RolUsuario) -> Unit = {},
     onAceptarTerminosChange: (Boolean) -> Unit,
     onGuardarClick: () -> Unit
 ) {
@@ -98,6 +102,26 @@ fun RegistroAccesoContent(
                 modifier = Modifier.fillMaxWidth()
             )
 
+            Text(
+                text = "Selecciona tu rol institucional",
+                style = MaterialTheme.typography.titleSmall
+            )
+
+            RolUsuario.entries.forEach { rol ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onRolChange(rol) },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(
+                        selected = estado.rol == rol,
+                        onClick = { onRolChange(rol) }
+                    )
+                    Text(text = rol.etiqueta)
+                }
+            }
+
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(
                     checked = estado.aceptaTerminos,
@@ -109,7 +133,9 @@ fun RegistroAccesoContent(
 
             Button(
                 onClick = onGuardarClick,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
             ) {
                 Text("Guardar y Continuar")
             }
@@ -132,6 +158,7 @@ fun RegistroAccesoScreenPreview() {
                 correo = "roberto.vidal@marcelapaz.cl",
                 clave = "123456",
                 direccion = "Escuela Marcela Paz",
+                rol = RolUsuario.UTP,
                 aceptaTerminos = true,
                 errores = UsuarioErrores()
             ),
@@ -139,6 +166,7 @@ fun RegistroAccesoScreenPreview() {
             onCorreoChange = {},
             onClaveChange = {},
             onDireccionChange = {},
+            onRolChange = {},
             onAceptarTerminosChange = {},
             onGuardarClick = {}
         )

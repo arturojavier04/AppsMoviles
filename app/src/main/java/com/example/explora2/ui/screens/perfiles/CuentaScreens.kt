@@ -9,7 +9,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.explora2.model.RolUsuario
-import com.example.explora2.model.UsuarioErrores
 import com.example.explora2.model.UsuarioUiState
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -21,7 +20,8 @@ fun LoginCuentaScreen(
     onRolChange: (RolUsuario) -> Unit,
     onLoginClick: () -> Unit,
     onIrRecuperarClick: () -> Unit,
-    onIrRegistroClick: () -> Unit
+    onIrRegistroClick: () -> Unit,
+    onCargarSoporteClick: () -> Unit = {}
 ) {
     Scaffold(
         topBar = { TopAppBar(title = { Text("Iniciar Sesión") }) }
@@ -87,6 +87,13 @@ fun LoginCuentaScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Crear cuenta nueva")
+            }
+
+            TextButton(
+                onClick = onCargarSoporteClick,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Autocompletar cuenta Soporte (Admin)")
             }
         }
     }
